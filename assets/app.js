@@ -348,6 +348,8 @@
   state.settings = Object.assign(defaultState().settings, state.settings || {});
 
   let ui = Object.assign({ section: 'all', filter: 'all', q: '' }, readJSON(UI_KEY, {}));
+  /* الأقسام تبدأ منطوية، وتُفتح عند اختيار قسم أو الضغط على عنوانه. */
+  const openSections = {};
 
   let dayNotes = readJSON(DAY_NOTES_KEY, {});
   if (!dayNotes || typeof dayNotes !== 'object' || Array.isArray(dayNotes)) dayNotes = {};
@@ -710,6 +712,7 @@
         <div class="c-place">${o.place ? icon('pin') + ' ' + highlight(o.place, q) : '<span class="muted">—</span>'}</div>
       </td>
       <td class="c-actions">
+        <div class="add-hint${r.priority ? ' is-added' : ''}">${r.priority ? 'أُضيفت لخطتي' : 'أضف من هنا'}</div>
         ${priorityButtons(ev.id, false, false)}
         <div class="act-sub" data-prio="${esc(ev.id)}">
           ${r.priority ? `<button class="prio-btn clear" type="button" data-set-prio="" title="إزالة التحديد" aria-label="إزالة التحديد">${icon('x')}</button>` : ''}
@@ -773,20 +776,23 @@
     ).join('');
 
     let sectionsHtml = '';
-    let visibleTotal = 0;
-    const searching = !!q || ui.filter !== 'all';
+    const filterActive = !!q || ui.filter !== 'all';
 
     day.sections.forEach((sec, si) => {
       if (ui.section !== 'all' && ui.section !== sec.id) return;
 
       let inner = '';
+      let shownCount = 0;
+      let allCount = 0;
+
       if (sec.id === 'forum') {
         (sec.subsections || []).forEach((sub) => {
           const all = sectionOccurrences(dayId, 'forum', sub.id);
+          allCount += all.length;
           const shown = all.filter((o) => occMatches(o, q, ui.filter));
-          visibleTotal += shown.length;
-          if (!shown.length && (searching || sub.empty)) {
-            if (sub.empty && !searching) {
+          shownCount += shown.length;
+          if (!shown.length) {
+            if (sub.empty && !filterActive) {
               inner += `<div class="subsection">
                 <div class="subsection-head"><span class="dot"></span><h3>${esc(sub.title)}</h3></div>
                 ${renderEmpty(sub.emptyText)}
@@ -800,28 +806,29 @@
             ${renderTable(shown, q)}
           </div>`;
         });
-        if (!inner) return;
       } else {
         const all = sectionOccurrences(dayId, sec.id, null);
+        allCount = all.length;
         const shown = all.filter((o) => occMatches(o, q, ui.filter));
-        visibleTotal += shown.length;
-        if (!shown.length) {
-          if (searching || !sec.empty) return;
-          inner = renderEmpty(sec.emptyText);
-        } else {
-          inner = renderTable(shown, q);
-        }
+        shownCount = shown.length;
+        if (shown.length) inner = renderTable(shown, q);
+        else if (!filterActive && sec.empty) inner = renderEmpty(sec.emptyText);
       }
 
-      sectionsHtml += `<section class="section" aria-labelledby="sec-${sec.id}">
-        <div class="section-head">
+      /* عند البحث أو التصفية نعرض النتائج المطابقة فقط، ونفتحها تلقائيًا. */
+      if (filterActive && !shownCount) return;
+
+      const isOpen = filterActive || !!openSections[sec.id];
+      const count = filterActive ? shownCount : allCount;
+      const bodyId = `sec-body-${sec.id}`;
+      sectionsHtml += `<section class="section" data-open="${isOpen}" aria-labelledby="sec-${sec.id}">
+        <button class="section-head" type="button" data-toggle-section="${esc(sec.id)}" aria-expanded="${isOpen}" aria-controls="${bodyId}">
           <span class="section-num">${si + 1}</span>
-          <h2 id="sec-${sec.id}">${esc(sec.title)}</h2>
-          <span class="section-badge">${sec.id === 'forum'
-            ? (sec.subsections || []).reduce((n, s) => n + sectionOccurrences(dayId, 'forum', s.id).length, 0)
-            : sectionOccurrences(dayId, sec.id, null).length}</span>
-        </div>
-        ${inner}
+          <span class="section-title" id="sec-${esc(sec.id)}" role="heading" aria-level="2">${esc(sec.title)}</span>
+          <span class="section-badge">${count}</span>
+          <span class="section-chevron${isOpen ? ' is-open' : ''}" aria-hidden="true">${icon('up')}</span>
+        </button>
+        ${isOpen ? `<div class="section-body" id="${bodyId}">${inner || renderEmpty(sec.emptyText)}</div>` : ''}
       </section>`;
     });
 
@@ -832,6 +839,18 @@
     }
 
     return `<div class="page">
+      <section class="visit-note" aria-label="نوتة الزيارة">
+        <div class="visit-note-head">
+          <span class="visit-note-badge">نوتة شخصية</span>
+          <span class="visit-note-line" aria-hidden="true"></span>
+        </div>
+        <p class="visit-note-lead">حدّد فيها اختياراتك، ورتّب مواعيدك، ودوّن ملاحظاتك لتنظّم زيارتك لمؤتمر ومعرض الحج.</p>
+        <div class="visit-note-important">
+          <span class="visit-note-important-label">مهم</span>
+          <p>اختيارك للورش يرتّب خطتك ولا يعني التسجيل فيها. ولحجز مقعدك في ورش العمل، استخدم تطبيق المؤتمر الرسمي من تبويب «روابط مهمة» للتسجيل فيها.</p>
+        </div>
+      </section>
+
       <p class="page-intro">${icon('info')} <span>اختر الفعاليات التي تهمك وأضفها إلى تقويمك، وحدّد أولوياتك وبدائلك، ودوّن ملاحظاتك وتابع حضورك بسهولة.</span></p>
 
       <div class="page-head">
@@ -1645,11 +1664,6 @@
         </div>
       </div>
 
-      <div class="name-card no-print">
-        <label class="name-card-label" for="visitor-name">${icon('star')} خطّتك تبدأ باسمك</label>
-        <input class="input name-card-input" id="visitor-name" type="text" maxlength="40" autocomplete="name" placeholder="اكتب اسمك هنا" value="${esc(state.name || '')}">
-      </div>
-
       <div class="print-only" style="margin-bottom:14px">
         <h2 style="font-size:18px">تقويمي</h2>
         <div class="small"><span class="print-name">${state.name ? esc(state.name) + ' · ' : ''}</span>${new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
@@ -1819,12 +1833,11 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>${icon('star')} خطّتك تبدأ باسمك</h2><p>اختياري — يظهر في عنوان صفحة تقويمي ورأس الطباعة.</p></div>
+        <div class="card-head"><h2>${icon('star')} اسمك</h2></div>
         <div class="card-body">
-          <div class="field">
-            <label for="name">الاسم</label>
-            <input class="input" id="name" type="text" maxlength="40" placeholder="اكتب اسمك هنا" value="${esc(state.name)}">
-            <div class="hint">لا يُرسل إلى أي جهة، ويبقى في متصفحك.</div>
+          <div class="field name-field">
+            <label class="sr-only" for="name">اسمك (اختياري)</label>
+            <input class="input" id="name" type="text" maxlength="40" aria-label="اسمك (اختياري)" placeholder="اكتب اسمك هنا" value="${esc(state.name)}">
           </div>
         </div>
       </div>
@@ -2489,7 +2502,7 @@
 
   /* ---------------- events ---------------- */
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-go],[data-route],[data-day],[data-section],[data-filter],[data-set-prio],[data-att],[data-details],[data-goto-occ],[data-reminder],[data-view],[data-action],[data-toggle-notif],[data-day-panel],[data-clear-day-note],[data-rating-comment-toggle],[data-rating-comments-toggle],[data-rating-edit],[data-rating-delete]');
+    const t = e.target.closest('[data-go],[data-route],[data-day],[data-section],[data-toggle-section],[data-filter],[data-set-prio],[data-att],[data-details],[data-goto-occ],[data-reminder],[data-view],[data-action],[data-toggle-notif],[data-day-panel],[data-clear-day-note],[data-rating-comment-toggle],[data-rating-comments-toggle],[data-rating-edit],[data-rating-delete]');
     if (!t) return;
 
     if (t.hasAttribute('data-rating-comment-toggle')) { toggleRatingCommentBox(); return; }
@@ -2521,7 +2534,22 @@
       go(href('program', t.dataset.day));
       return;
     }
-    if (t.dataset.section) { ui.section = t.dataset.section; writeJSON(UI_KEY, ui); render(); return; }
+    if (t.dataset.toggleSection) {
+      const id = t.dataset.toggleSection;
+      if (openSections[id]) delete openSections[id];
+      else openSections[id] = true;
+      render();
+      return;
+    }
+    if (t.dataset.section) {
+      const next = t.dataset.section;
+      Object.keys(openSections).forEach((id) => { delete openSections[id]; });
+      if (next !== 'all') openSections[next] = true;
+      ui.section = next;
+      writeJSON(UI_KEY, ui);
+      render();
+      return;
+    }
     if (t.dataset.filter) { ui.filter = t.dataset.filter; writeJSON(UI_KEY, ui); render(); return; }
     if (t.dataset.setPrio !== undefined && t.hasAttribute('data-set-prio')) {
       const wrap = t.closest('[data-prio]');
@@ -2577,10 +2605,9 @@
       const q = $('#q');
       if (q) { q.focus(); q.setSelectionRange(pos, pos); }
     }
-    if (e.target.id === 'name' || e.target.id === 'visitor-name') {
+    if (e.target.id === 'name') {
       state.name = e.target.value;
       save();
-      if (e.target.id === 'visitor-name') updateMyNameUI();
     }
     if (e.target.dataset && e.target.dataset.dayNote) {
       const dayId = e.target.dataset.dayNote;
@@ -2679,7 +2706,8 @@
 
   /* ---------------- welcome modal ---------------- */
   const WELCOME_SEEN_KEY = 'taqwimi.welcome.seen';
-  const WELCOME_TARGET = new Date('2026-11-08T09:00:00+03:00').getTime();
+  const WELCOME_TARGET = new Date('2026-12-09T09:00:00+03:00').getTime();
+  const WELCOME_DATE_LABEL = 'الأربعاء ٩ ديسمبر ٢٠٢٦، ٩:٠٠ صباحًا بتوقيت السعودية';
   let welcomeTimer = null;
   let welcomeShown = false;
 
@@ -2709,6 +2737,7 @@
     const nameVal = esc(state.name || '');
     const body = `
       <div class="welcome-card">
+        <div class="welcome-tagline">تقويمي… خطّة زيارتك في مكان واحد</div>
         <div class="welcome-logo-wrap">
           <img class="welcome-logo" src="icons/conference-logo.png" alt="شعار مؤتمر ومعرض الحج" width="531" height="439">
         </div>
@@ -2716,11 +2745,9 @@
           <svg class="ic ext" aria-hidden="true"><use href="#i-link"></use></svg>
           الموقع الإلكتروني الرسمي لمؤتمر ومعرض الحج
         </a>
-        ${ended ? '<h2 class="welcome-ended">انطلق المؤتمر، أهلاً بزيارتك</h2>' : `<h2 class="welcome-title">بقي على انطلاق المؤتمر</h2>${cdHtml}`}
-        <div class="welcome-name field">
-          <label for="welcome-name">خطّتك تبدأ باسمك</label>
-          <input class="input welcome-name-input" id="welcome-name" type="text" maxlength="40" autocomplete="name" placeholder="اكتب اسمك هنا" value="${nameVal}">
-          <div class="hint">اختياري — يظهر في عنوان “تقويمي” ورأس الطباعة.</div>
+        ${ended ? '<h2 class="welcome-ended">انطلق المؤتمر، أهلاً بزيارتك</h2>' : `<h2 class="welcome-title">بقي على انطلاق المؤتمر</h2><div class="welcome-date">${WELCOME_DATE_LABEL}</div>${cdHtml}`}
+        <div class="welcome-name">
+          <input class="input welcome-name-input" id="welcome-name" type="text" maxlength="40" autocomplete="name" aria-label="اسمك (اختياري)" placeholder="اكتب اسمك هنا" value="${nameVal}">
         </div>
       </div>`;
     const footer = `<div class="welcome-actions">
