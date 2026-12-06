@@ -12,6 +12,13 @@
   const NOTIFIED_KEY = 'taqwimi.v1.notified';
   const DAY_NOTES_KEY = 'taqwimi.v1.daynotes';
   const FIRST_PLAN_ADD_KEY = 'taqwimi.v1.analytics.firstplanadd';
+  /* ترحيل بيانات المستخدمين من أيام النسخة السابقة (نوفمبر) إلى أيام ديسمبر. */
+  const LEGACY_DAY_MAP = {
+    '2026-11-08': '2026-12-09',
+    '2026-11-09': '2026-12-10',
+    '2026-11-10': '2026-12-11',
+    '2026-11-11': '2026-12-12',
+  };
   const STATS_SUMMARY_URL = 'data/stats-summary.json';
   const STATS_METRICS = [
     { key: 'visitors', label: 'إجمالي الزوار', hint: 'زوار الموقع الفعليون' },
@@ -24,10 +31,10 @@
 
   /* أوقات صلاة الظهر والعصر والمغرب والعشاء في جدة — تقويم أم القرى */
   const PRAYER_TIMES = {
-    '2026-11-08': { dhuhr: '12:07', asr: '15:21', maghrib: '17:44', isha: '19:14' },
-    '2026-11-09': { dhuhr: '12:07', asr: '15:20', maghrib: '17:43', isha: '19:13' },
-    '2026-11-10': { dhuhr: '12:07', asr: '15:20', maghrib: '17:43', isha: '19:13' },
-    '2026-11-11': { dhuhr: '12:07', asr: '15:20', maghrib: '17:43', isha: '19:13' },
+    '2026-12-09': { dhuhr: '12:16', asr: '15:21', maghrib: '17:41', isha: '19:11' },
+    '2026-12-10': { dhuhr: '12:16', asr: '15:21', maghrib: '17:42', isha: '19:12' },
+    '2026-12-11': { dhuhr: '12:16', asr: '15:21', maghrib: '17:42', isha: '19:12' },
+    '2026-12-12': { dhuhr: '12:17', asr: '15:21', maghrib: '17:42', isha: '19:12' },
   };
   const PRAYER_ORDER = [
     { key: 'dhuhr', name: 'الظهر' },
@@ -394,6 +401,31 @@
     return true;
   }
 
+  function migrateLegacyDayKeys() {
+    let stateChanged = false;
+    if (LEGACY_DAY_MAP[state.settings.lastDay]) {
+      state.settings.lastDay = LEGACY_DAY_MAP[state.settings.lastDay];
+      stateChanged = true;
+    }
+
+    let notesChanged = false;
+    const nextNotes = {};
+    Object.keys(dayNotes).forEach((key) => {
+      const nextKey = LEGACY_DAY_MAP[key] || key;
+      if (nextKey !== key) notesChanged = true;
+      /* لا نطمس ملاحظة جديدة إن كانت موجودة أصلًا بالمفتاح الجديد. */
+      if (nextKey !== key && Object.prototype.hasOwnProperty.call(dayNotes, nextKey)) return;
+      nextNotes[nextKey] = dayNotes[key];
+    });
+    if (notesChanged) {
+      dayNotes = nextNotes;
+      writeJSON(DAY_NOTES_KEY, dayNotes);
+    }
+    if (stateChanged) writeJSON(STORE_KEY, state);
+  }
+
+  migrateLegacyDayKeys();
+
   /* ---------------- day extras ---------------- */
   function dayNote(dayId) {
     return dayNotes[dayId] || '';
@@ -579,7 +611,7 @@
       const [k, v] = kv.split('=');
       params[decodeURIComponent(k)] = decodeURIComponent(v || '');
     });
-    return { name: m[1], day: m[2] || null, params };
+    return { name: m[1], day: m[2] ? (LEGACY_DAY_MAP[m[2]] || m[2]) : null, params };
   }
 
   function href(route, day, params) {
