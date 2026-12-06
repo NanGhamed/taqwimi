@@ -1,8 +1,8 @@
 ﻿/* تقويمي — Service Worker
    استراتيجية: pre-cache للهيكل، ثم cache-first مع تحديث في الخلفية. */
 
-const VERSION = 'taqwimi-v52';
-const ASSET_V = '54';
+const VERSION = 'taqwimi-v53';
+const ASSET_V = '55';
 const CORE = [
   './',
   './index.html',

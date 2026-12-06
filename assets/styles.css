@@ -312,6 +312,8 @@ button { font-family: inherit; }
   .visit-note-lead { font-size: 14.5px; }
   .visit-note-important { padding: 9px 11px; }
   .visit-note-important p { font-size: 12.5px; }
+  .visit-note-lead,
+  .visit-note-important p { text-wrap: balance; }
 }
 
 .name-field { max-width: 440px; }
@@ -1623,6 +1625,11 @@ mark {
 }
 
 @media (max-width: 720px) {
+  .page-title.day-title {
+    white-space: nowrap;
+    font-size: clamp(11px, 3.85vw, 19px);
+    letter-spacing: -.2px;
+  }
   table.prog thead { display: none; }
   table.prog, table.prog tbody, table.prog tr, table.prog td { display: block; width: 100%; }
   table.prog tr {
@@ -1632,14 +1639,15 @@ mark {
   }
   table.prog tr:last-child { border-bottom: 0; }
   table.prog td { border: 0; padding: 0; width: auto; }
-  table.prog .prio-group { display: flex; }
+  table.prog .prio-group { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; }
   table.prog .prio-btn { justify-content: flex-start; padding: 6px 10px; font-size: 12px; }
+  table.prog .prio-group .prio-btn { flex: 1 1 0; justify-content: center; min-width: 0; padding: 6px 8px; }
   .act-sub { margin-top: 8px; }
   .act-sub .btn { flex: none; }
   table.prog td.c-title-cell { padding-inline-end: 0; }
   table.prog td.c-time-cell { margin-top: 6px; }
   table.prog td.c-place-cell { margin-top: 4px; }
-  table.prog td.c-actions { margin-top: 10px; }
+  table.prog td.c-actions { width: 100%; margin-top: 10px; }
   .c-title { font-size: 14.5px; }
   .add-hint { text-align: right; margin-bottom: 4px; }
   .section-head { padding: 11px 12px; gap: 9px; }
