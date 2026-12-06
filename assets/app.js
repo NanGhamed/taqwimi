@@ -851,8 +851,6 @@
         </div>
       </section>
 
-      <p class="page-intro">${icon('info')} <span>اختر الفعاليات التي تهمك وأضفها إلى تقويمك، وحدّد أولوياتك وبدائلك، ودوّن ملاحظاتك وتابع حضورك بسهولة.</span></p>
-
       <div class="page-head">
         <div>
           <h1 class="page-title day-title">تستعرض الآن برنامج يوم ${esc(day.weekday)}، ${esc(day.dateLabel.replace(day.weekday + ' ', ''))}.</h1>
@@ -864,6 +862,8 @@
       </div>
 
       <div class="daytabs" role="tablist" aria-label="أيام المؤتمر">${dayTabs}</div>
+
+      <p class="page-intro">${icon('info')} <span>اختر الفعاليات التي تهمك وأضفها إلى تقويمك، وحدّد أولوياتك وبدائلك، ودوّن ملاحظاتك وتابع حضورك بسهولة.</span></p>
 
       <div class="toolbar">
         <div class="searchbox">
